@@ -16,8 +16,15 @@ async function startServer() {
   const app = express();
 
   const portArgIndex = process.argv.indexOf('--port');
-  const portFromArg = portArgIndex !== -1 ? Number(process.argv[portArgIndex + 1]) : null;
-  const PORT = Number(process.env.PORT) || portFromArg || 3000;
+  const portFromArg =
+    portArgIndex !== -1 && Number.isFinite(Number(process.argv[portArgIndex + 1]))
+      ? Number(process.argv[portArgIndex + 1])
+      : null;
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const validEnvPort =
+    Number.isFinite(envPort) && envPort > 0 && envPort !== nginxPort ? envPort : null;
+  const PORT = portFromArg || validEnvPort || Number(process.env.DEFAULT_APP_PORT) || 3000;
   const isProduction = process.env.NODE_ENV === 'production';
 
   app.use(express.json());

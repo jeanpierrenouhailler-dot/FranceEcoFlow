@@ -1,68 +1,76 @@
 {
+  "auditDate": "2026-12-22",
+  "auditReferenceSource": {
+    "provider": "Eurostat Comext (reported by French DGDDI)",
+    "datasetId": "ds-045409",
+    "endpoint": "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/ds-045409",
+    "datasetUpdatedAt": "2026-12-16T11:00:00+0100",
+    "license": "Commission Decision 2011/833/EU (Eurostat reuse notice; French source under Licence Ouverte v2.0 Etalab)"
+  },
   "datasets": [
     {
       "id": "dgddi-annual-bundled",
       "path": "data/raw/dgddi/dgddi_flux_brut_2015_2026_annuel.csv",
-      "source": "DGDDI (claim in file)",
-      "officialUrl": "https://lekiosque.finances.gouv.fr",
-      "datasetName": null,
+      "source": "DGDDI (claim in file — DISCREPANCY CONFIRMED)",
+      "officialUrl": "https://data.economie.gouv.fr/explore/dataset/statistiques-nationales-du-commerce-exterieur",
+      "datasetName": "dgddi_flux_brut_2015_2026_annuel.csv (bundled legacy file)",
       "publishedAt": null,
       "extractedAt": null,
-      "periodStart": null,
-      "periodEnd": null,
+      "periodStart": "2015",
+      "periodEnd": "2026",
       "license": null,
       "version": null,
       "sha256": "6983e1f64e273805d4a508d74ed729ac13d94e12d58981b6f5644dbef4cb3b82",
       "status": "QUARANTINED",
-      "reason": "The original publication or extraction and the claimed DGDDI provenance have not been independently verified."
+      "reason": "Independent comparison against official Eurostat Comext ds-045409 (FR, CN8 27090090, import, updated 2026-12-16) reveals major discrepancies: 2024 CSV total 25.02B EUR / 39.40 Mt (exact round) vs official 27.41B EUR / 46.98 Mt (EXT_EA), US -14.2%, KZ +39.3%, NG -38.1%; 2023 CSV total 40.80 Mt vs official 47.87 Mt. File must remain quarantined and be replaced by live official extractions."
     },
     {
       "id": "dgddi-monthly-bundled",
       "path": "data/raw/dgddi/dgddi_flux_brut_mensuel_2024_2026.csv",
-      "source": "DGDDI (claim in file)",
-      "officialUrl": "https://lekiosque.finances.gouv.fr",
-      "datasetName": null,
+      "source": "DGDDI (claim in file — UNVERIFIED / DISCREPANCY WITH ANNUAL BENCHMARK)",
+      "officialUrl": "https://data.economie.gouv.fr/explore/dataset/statistiques-nationales-du-commerce-exterieur",
+      "datasetName": "dgddi_flux_brut_mensuel_2024_2026.csv (bundled legacy file)",
       "publishedAt": null,
       "extractedAt": null,
-      "periodStart": null,
-      "periodEnd": null,
+      "periodStart": "2024-01",
+      "periodEnd": "2026-06",
       "license": null,
       "version": null,
       "sha256": "66daeb99ba9b475b41faa9dd0ea99e99e30632b90770c64cfdbf28e1b56c2969",
       "status": "QUARANTINED",
-      "reason": "The original publication or extraction and the claimed DGDDI provenance have not been independently verified."
+      "reason": "No original publication, extraction timestamp, or license established. Shares the same unverified schema and rounded figures as the annual bundled CSV, which diverges by 14-39% from official Eurostat Comext ds-045409. Must remain quarantined and be replaced by live official monthly extractions."
     },
     {
       "id": "dgddi-dau-bundled",
       "path": "server/ingestion/raw/dgddi_dau_2015_2026.csv",
-      "source": "DGDDI (claim in file)",
-      "officialUrl": "https://lekiosque.finances.gouv.fr",
-      "datasetName": null,
+      "source": "DGDDI (claim in file — SYNTHETIC DAU REFERENCES)",
+      "officialUrl": "https://data.economie.gouv.fr/explore/dataset/statistiques-nationales-du-commerce-exterieur",
+      "datasetName": "dgddi_dau_2015_2026.csv (bundled legacy file)",
       "publishedAt": null,
       "extractedAt": null,
-      "periodStart": null,
-      "periodEnd": null,
+      "periodStart": "2015",
+      "periodEnd": "2026-06",
       "license": null,
       "version": null,
       "sha256": "a89c12c651b0e4f24075e84550e5614708a3f439e850e3b5893b286796264248",
       "status": "QUARANTINED",
-      "reason": "The original publication or extraction and the claimed DGDDI provenance have not been independently verified."
+      "reason": "Duplicates the exact figures from dgddi_flux_brut_2015_2026_annuel.csv and dgddi_flux_brut_mensuel_2024_2026.csv (which diverge from official Eurostat Comext ds-045409) and attaches non-official DAU-FR-* placeholder identifiers. Public DGDDI statistics are aggregated and do not publish individual DAU numbers. Must remain quarantined."
     },
     {
       "id": "sdes-ports-bundled",
       "path": "data/raw/sdes/sdes_receptions_brut_ports.csv",
-      "source": "SDES (claim in file)",
-      "officialUrl": "https://www.statistiques.developpement-durable.gouv.fr",
-      "datasetName": null,
+      "source": "SDES (claim in file — UNVERIFIED)",
+      "officialUrl": "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datasets/6b0593a1818fdc09e2888c28",
+      "datasetName": "sdes_receptions_brut_ports.csv (bundled legacy file)",
       "publishedAt": null,
       "extractedAt": null,
-      "periodStart": null,
-      "periodEnd": null,
+      "periodStart": "2015",
+      "periodEnd": "2025",
       "license": null,
       "version": null,
       "sha256": "46f90169d31f47af5781c59f1530ead1fba01c8d461923b76c11672ece875939",
       "status": "QUARANTINED",
-      "reason": "The original publication or extraction and the claimed SDES provenance have not been independently verified."
+      "reason": "All 20 rows are rounded to 50,000-100,000 tonnes without original SDES datafile ID, millesime, extraction timestamp, or confirmed license (official SDES DiDo datasets use licence fr-lo). Must remain quarantined and be replaced by live SDES DiDo API extractions."
     }
   ]
 }

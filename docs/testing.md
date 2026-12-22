@@ -19,12 +19,12 @@ Les tests sur données externes doivent être contrôlés et reproductibles; la 
 Installer les dépendances décrites par le dépôt, puis exécuter :
 
 ```sh
-bun install --frozen-lockfile
-bun run test
-bun run lint
-bun run build
+npm ci
+npm test
+npm run lint
+npm run build
 ```
 
-Dans l’environnement d’audit, ces dépendances ont aussi été installées avec `npm install --no-package-lock --legacy-peer-deps` en raison d’un conflit de peer dependencies; `npm test`, `npm run lint` et `npm run build` ont tous réussi après les changements. L’installation npm standard échoue sur l’incompatibilité déclarée entre Vite 8 et esbuild 0.25; le fichier `bun.lock` est la référence utilisée par le Dockerfile.
+Le dépôt utilise `npm` avec `package-lock.json` comme référence unique pour le développement local, la CI et le `Dockerfile`. `npm ci`, `npm test`, `npm run lint` et `npm run build` doivent réussir sans contournement de peer dependencies.
 
 Les tests PostgreSQL/PostGIS, les tests de connecteurs réels, la recette PWA, le staging et les essais de sauvegarde/restauration ne sont pas encore présents ou n’ont pas été exécutés. Ne pas les marquer réussis sans preuve.

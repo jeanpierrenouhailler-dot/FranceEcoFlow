@@ -12,11 +12,18 @@ export interface ConnectorHealth {
 
 export interface IngestionResult<T> {
   sourceId: string;
+  datasetId?: string;
   status?: IngestionStatus;
   recordsCount: number;
   durationMs: number;
   records: T[];
   warnings: string[];
+  sourceUrl?: string;
+  license?: string;
+  sourceVersion?: string;
+  rawSha256?: string;
+  rawByteSize?: number;
+  rawFormat?: string;
 }
 
 export interface SourceConnector<T = any> {

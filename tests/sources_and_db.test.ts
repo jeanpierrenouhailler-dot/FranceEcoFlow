@@ -6,7 +6,7 @@ import { getDatabaseStatus } from '../server/db/connection.ts';
 import { SourceConnector } from '../server/ingestion/sources/types.ts';
 
 describe('Production source and database safeguards', () => {
-  test('All 9 source connectors are registered', () => {
+  test('All 9 source connectors are registered and declare live extraction support', () => {
     const connectors = sourceRegistry.getAllConnectors();
     assert.equal(connectors.length, 9);
 
@@ -25,25 +25,55 @@ describe('Production source and database safeguards', () => {
       connectors.map((connector) => connector.id),
       expectedIds,
     );
+    assert.ok(connectors.every((connector) => connector.liveExtractionImplemented === true));
   });
 
-  test('Ingestion registry never exposes synthetic connector observations', async () => {
-    const result = await sourceRegistry.runAllIngestions();
+  test('Unimplemented connectors remain quarantined and never expose synthetic data', async () => {
+    const registry = new SourceRegistry({ registerDefaults: false });
+    const stubConnector: SourceConnector = {
+      id: 'stub-source',
+      name: 'Stub',
+      provider: 'Test',
+      type: 'api',
+      description: 'Unimplemented test connector',
+      officialUrl: 'https://example.invalid',
+      fetchRaw: async () => [],
+      parse: async () => [],
+      normalize: async (records) => records,
+      validate: async () => ({ valid: true, errors: [] }),
+      healthCheck: async () => ({
+        reachable: false,
+        latencyMs: 0,
+        message: 'Not implemented',
+        lastCheckedAt: new Date().toISOString(),
+      }),
+      run: async () => {
+        throw new Error('Should not run');
+      },
+    };
+    registry.register(stubConnector);
 
-    assert.equal(result.totalRecords, 0);
-    assert.equal(Object.keys(result.results).length, 9);
-    for (const ingestion of Object.values(result.results)) {
-      assert.equal(ingestion.status, 'NOT_AVAILABLE');
-      assert.equal(ingestion.recordsCount, 0);
-      assert.deepEqual(ingestion.records, []);
-    }
+    const result = await registry.runAllIngestions();
+    assert.equal(result.results['stub-source'].status, 'NOT_AVAILABLE');
+    assert.equal(result.results['stub-source'].recordsCount, 0);
+    assert.deepEqual(result.results['stub-source'].records, []);
   });
 
-  test('Source health does not report unimplemented connectors as reachable', async () => {
-    const health = await sourceRegistry.checkAllConnectorsHealth();
-    for (const connectorHealth of Object.values(health)) {
-      assert.equal(connectorHealth.reachable, false);
-      assert.equal(connectorHealth.status, 'NOT_AVAILABLE');
+  test('EIA connector fails closed with NOT_CONFIGURED when EIA_API_KEY is missing', async () => {
+    const prevKey = process.env.EIA_API_KEY;
+    delete process.env.EIA_API_KEY;
+    try {
+      const eia = sourceRegistry.getConnector('eia')!;
+      const health = await eia.healthCheck();
+      assert.equal(health.reachable, false);
+      assert.equal(health.status, 'NOT_CONFIGURED');
+
+      const run = await eia.run();
+      assert.equal(run.status, 'NOT_CONFIGURED');
+      assert.equal(run.recordsCount, 0);
+      assert.deepEqual(run.records, []);
+    } finally {
+      if (prevKey !== undefined) process.env.EIA_API_KEY = prevKey;
     }
   });
 
@@ -63,7 +93,7 @@ describe('Production source and database safeguards', () => {
   });
 
   test('An empty extraction is failed rather than a successful partial ingestion', async () => {
-    const registry = new SourceRegistry();
+    const registry = new SourceRegistry({ registerDefaults: false });
     const connector: SourceConnector = {
       id: 'empty-fixture',
       liveExtractionImplemented: true,

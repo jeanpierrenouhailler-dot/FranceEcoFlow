@@ -274,4 +274,136 @@ export const dbRepository = {
       );
     }
   },
+
+  async saveTradeFlowsWithProvenance(
+    flows: EconomicFlow[],
+    lineage: {
+      sourceId: string;
+      datasetId: string;
+      sourceUrl?: string;
+      license?: string;
+      sourceVersion?: string;
+      sha256: string;
+      byteSize: number;
+      format: string;
+    },
+  ): Promise<{ rawFileId: string; savedCount: number }> {
+    const runRes = await executeQuery<{ id: string }>(
+      `INSERT INTO ingestion_runs (source_id, dataset_id, status, records_received, records_validated)
+       VALUES ($1, $2, 'RUNNING', $3, 0)
+       RETURNING id;`,
+      [lineage.sourceId, lineage.datasetId, flows.length],
+    );
+    const runId = runRes.rows[0].id;
+
+    const rawFileRes = await executeQuery<{ id: string }>(
+      `INSERT INTO raw_files (
+         ingestion_run_id, source_id, dataset_id, source_url, file_name, format,
+         byte_size, sha256, license, source_version, extracted_at, validation_status, storage_reference
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CURRENT_TIMESTAMP, 'PENDING_VALIDATION', $11)
+       ON CONFLICT (sha256) DO UPDATE SET
+         extracted_at = EXCLUDED.extracted_at,
+         source_version = COALESCE(EXCLUDED.source_version, raw_files.source_version)
+       RETURNING id;`,
+      [
+        runId,
+        lineage.sourceId,
+        lineage.datasetId,
+        lineage.sourceUrl ?? null,
+        `${lineage.sourceId}_${lineage.datasetId}.${lineage.format}`,
+        lineage.format,
+        lineage.byteSize,
+        lineage.sha256,
+        lineage.license ?? null,
+        lineage.sourceVersion ?? null,
+        lineage.sourceUrl ?? `connector://${lineage.sourceId}`,
+      ],
+    );
+    const rawFileId = rawFileRes.rows[0].id;
+
+    let savedCount = 0;
+    for (const flow of flows) {
+      await executeQuery(
+        `INSERT INTO trade_flows (
+           id, reporter_country_id, partner_country_id, product_id, period_year, period_month,
+           flow_type, value_eur, quantity_tonnes, confidence, source_id, dataset_id,
+           raw_nc_code, raw_nc_description, validation_status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'PENDING_VALIDATION')
+         ON CONFLICT (id) DO UPDATE SET
+           value_eur = EXCLUDED.value_eur,
+           quantity_tonnes = EXCLUDED.quantity_tonnes,
+           confidence = EXCLUDED.confidence,
+           raw_nc_code = EXCLUDED.raw_nc_code,
+           raw_nc_description = EXCLUDED.raw_nc_description;`,
+        [
+          flow.id,
+          flow.reporterCountryId,
+          flow.partnerCountryId,
+          flow.productId,
+          flow.periodYear,
+          flow.periodMonth ?? null,
+          flow.flowType,
+          flow.valueEur,
+          flow.quantityTonnes,
+          flow.confidence,
+          flow.sourceId,
+          flow.datasetId,
+          flow.rawNcCode ?? null,
+          flow.rawNcDescription ?? null,
+        ],
+      );
+
+      await executeQuery(
+        `INSERT INTO data_provenance (trade_flow_id, raw_file_id, source_id, source_record_key, retrieved_at)
+         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP);`,
+        [flow.id, rawFileId, flow.sourceId, flow.id],
+      );
+      savedCount++;
+    }
+
+    await executeQuery(
+      `UPDATE ingestion_runs
+       SET status = 'SUCCESS', records_validated = $2, completed_at = CURRENT_TIMESTAMP
+       WHERE id = $1;`,
+      [runId, savedCount],
+    );
+
+    return { rawFileId, savedCount };
+  },
+
+  async saveInfrastructures(infrastructures: Infrastructure[]): Promise<void> {
+    for (const infra of infrastructures) {
+      await executeQuery(
+        `INSERT INTO infrastructures (
+           id, name, type, country_id, operator, geom, capacity_annual_tonnes,
+           current_status, osm_id, confidence, source_id, description_fr
+         )
+         VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326), $8, $9, $10, $11, $12, $13)
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           operator = EXCLUDED.operator,
+           geom = EXCLUDED.geom,
+           current_status = EXCLUDED.current_status,
+           description_fr = EXCLUDED.description_fr;`,
+        [
+          infra.id,
+          infra.name,
+          infra.type,
+          infra.countryId,
+          infra.operator,
+          infra.coordinates[0],
+          infra.coordinates[1],
+          infra.capacityAnnualTonnes ?? null,
+          infra.currentStatus,
+          infra.osmId ?? null,
+          infra.confidence,
+          infra.sourceId,
+          infra.descriptionFr,
+        ],
+      );
+    }
+  },
 };
+

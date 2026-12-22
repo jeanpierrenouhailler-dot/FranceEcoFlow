@@ -51,7 +51,7 @@ Les classes de connecteurs sont enregistrées, mais leur présence ne prouve pas
 | `GET /api/health` sans PostgreSQL | `503`, état `degraded`, base `Unavailable` |
 | `GET /api/flows?limit=5` sans PostgreSQL | `503`, erreur générique; aucune donnée de repli |
 | `POST /api/sources/ingest` sans secret | `503`, ingestion désactivée; aucune opération déclenchée |
-| `npm audit --omit=dev` | Non exécuté : npm refuse l’audit sans `package-lock.json`; le dépôt utilise `bun.lock` |
+| `npm audit --omit=dev` | Non exécuté lors de cet audit initial (le dépôt utilisait alors `bun.lock`, supprimé depuis au profit de `package-lock.json`) |
 | PostgreSQL/PostGIS, migrations sur base vierge ou mise à niveau | Non vérifié : aucun service ni client PostgreSQL/Docker disponible |
 | Déploiement Docker, sauvegarde/restauration, staging | Non vérifiés |
 

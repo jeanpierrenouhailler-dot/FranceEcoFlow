@@ -9,11 +9,13 @@ import { SdesConnector } from './sdes/SdesConnector.ts';
 import { OverpassConnector } from './overpass/OverpassConnector.ts';
 import { IgnConnector } from './ign/IgnConnector.ts';
 import { dbRepository } from '../../db/repository.ts';
+import { getDatabaseStatus } from '../../db/connection.ts';
 
 export class SourceRegistry {
   private connectors: Map<string, SourceConnector> = new Map();
 
-  constructor() {
+  constructor(options?: { registerDefaults?: boolean }) {
+    if (options?.registerDefaults === false) return;
     this.register(new DgddiConnector());
     this.register(new InseeConnector());
     this.register(new EurostatConnector());
@@ -52,7 +54,7 @@ export class SourceRegistry {
       }
       try {
         results[id] = await connector.healthCheck();
-      } catch (err: any) {
+      } catch (err) {
         const errorName = err instanceof Error ? err.name : 'UnknownError';
         console.error(`[Ingestion] Health check failed for ${id} (${errorName}).`);
         results[id] = {
@@ -60,6 +62,7 @@ export class SourceRegistry {
           latencyMs: 0,
           message: 'Source health check failed.',
           lastCheckedAt: new Date().toISOString(),
+          status: 'FAILED',
         };
       }
     }
@@ -74,6 +77,7 @@ export class SourceRegistry {
     const start = Date.now();
     const results: { [sourceId: string]: IngestionResult<any> } = {};
     let totalRecords = 0;
+    const dbConnected = getDatabaseStatus().connected;
 
     for (const [id, connector] of this.connectors.entries()) {
       if (connector.liveExtractionImplemented !== true) {
@@ -90,26 +94,52 @@ export class SourceRegistry {
       try {
         const res = await connector.run();
 
-        // Populate database repository with multi-source records
-        if (id === 'insee') {
-          await dbRepository.saveInseeIndicators(res.records);
-        } else if (id === 'jodi' || id === 'sdes') {
-          await dbRepository.saveEnergyObservations(res.records);
+        if (res.status === 'NOT_CONFIGURED') {
+          results[id] = { ...res, recordsCount: 0, records: [] };
+          continue;
         }
+
+        const warnings = [...res.warnings];
+
+        // Persist extracted records only when PostgreSQL/PostGIS is connected
+        if (dbConnected && res.records.length > 0) {
+          if (id === 'insee') {
+            await dbRepository.saveInseeIndicators(res.records);
+          } else if (id === 'jodi' || id === 'sdes' || id === 'eia') {
+            await dbRepository.saveEnergyObservations(res.records);
+          } else if ((id === 'dgddi' || id === 'eurostat') && res.rawSha256) {
+            await dbRepository.saveTradeFlowsWithProvenance(res.records, {
+              sourceId: id,
+              datasetId: res.datasetId || `${id}_live`,
+              sourceUrl: res.sourceUrl,
+              license: res.license,
+              sourceVersion: res.sourceVersion,
+              sha256: res.rawSha256,
+              byteSize: res.rawByteSize ?? 0,
+              format: res.rawFormat || 'json',
+            });
+          } else if (id === 'osm') {
+            await dbRepository.saveInfrastructures(res.records);
+          }
+        } else if (!dbConnected && res.records.length > 0) {
+          warnings.push('PostgreSQL/PostGIS non connecté : résultats non persistés en base.');
+        }
+
         const status =
           res.recordsCount === 0
             ? 'FAILED'
-            : (res.status ?? (res.warnings.length > 0 ? 'PARTIAL' : 'SUCCESS'));
-        results[id] = { ...res, status };
+            : (res.status ?? (warnings.length > 0 ? 'PARTIAL' : 'SUCCESS'));
+        results[id] = { ...res, status, warnings };
         totalRecords += res.recordsCount;
-      } catch (err: any) {
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unknown ingestion error.';
         results[id] = {
           sourceId: id,
-          status: 'NOT_AVAILABLE',
+          status: 'FAILED',
           recordsCount: 0,
           durationMs: 0,
           records: [],
-          warnings: [`Ingestion execution failed: ${err.message}`],
+          warnings: [`Ingestion execution failed: ${message}`],
         };
       }
     }

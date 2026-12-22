@@ -1,19 +1,19 @@
-FROM oven/bun:1.2 AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /app
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci
 
 COPY . .
-RUN bun run build
+RUN npm run build
 
-FROM oven/bun:1.2 AS runner
+FROM node:22-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server ./server
@@ -22,4 +22,4 @@ COPY --from=builder /app/database ./database
 COPY --from=builder /app/server.ts ./server.ts
 
 EXPOSE 3000
-CMD ["bun", "run", "server.ts"]
+CMD ["./node_modules/.bin/tsx", "server.ts"]
